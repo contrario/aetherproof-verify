@@ -55,8 +55,14 @@ jobs:
           pip install -e ".[dev]"
       - name: Run tests
         run: pytest -v
-      - name: Audit dependencies for known CVEs
-        run: pip-audit --skip-editable
+      # Only what a user gets: the test tools and the setuptools of the runner are not installed with the package.
+      - name: Audit what the package installs for known flaws
+        run: |
+          python -m venv "$RUNNER_TEMP/user"
+          "$RUNNER_TEMP/user/bin/pip" install .
+          "$RUNNER_TEMP/user/bin/pip" freeze --exclude aetherproof-verify > "$RUNNER_TEMP/installed.txt"
+          grep '^cryptography==' "$RUNNER_TEMP/installed.txt"
+          pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/installed.txt"
 
   publish-to-testpypi:
     name: Publish to TestPyPI
