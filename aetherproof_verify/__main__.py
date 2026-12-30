@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import binascii
 import hashlib
 import json
 import sys
@@ -11,7 +12,6 @@ from pathlib import Path
 import jcs
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from pydantic import ValidationError
 
 from aetherproof_verify.schema import AetherProofManifest
 
@@ -35,7 +35,7 @@ def _pub_fpr_from_pem(pub_pem: bytes) -> str:
 
 def check(manifest_path: Path, pubkey_path: Path, expected_fpr: str | None) -> int:
     try:
-        raw_json = manifest_path.read_text(encoding="utf-8")
+        raw_json = manifest_path.read_bytes()
         pub_pem = pubkey_path.read_bytes()
     except OSError as e:
         print(f"[fail] file I/O: {e}", file=sys.stderr)
@@ -46,12 +46,13 @@ def check(manifest_path: Path, pubkey_path: Path, expected_fpr: str | None) -> i
         # Manifests served by /manifests/{id} use envelope shape
         # {request_id, manifest, canonical_bytes_len}; also accept a bare manifest.
         data = json.loads(raw_json)
-        if "manifest" in data and "request_id" in data and "canonical_bytes_len" in data:
+        envelope = {"request_id", "manifest", "canonical_bytes_len"}
+        if isinstance(data, dict) and envelope <= data.keys():
             bare = data["manifest"]
         else:
             bare = data
         manifest = AetherProofManifest.model_validate(bare)
-    except (json.JSONDecodeError, ValidationError) as e:
+    except (ValueError, RecursionError) as e:  # not JSON, not UTF-8, or not a manifest
         print(f"[fail] schema: {e}", file=sys.stderr)
         return EXIT_SCHEMA_ERROR
 
@@ -85,13 +86,16 @@ def check(manifest_path: Path, pubkey_path: Path, expected_fpr: str | None) -> i
     # Crypto gate: reconstruct canonical bytes, verify Ed25519
     unsigned = manifest.model_dump(mode="json", exclude={"signature"})
     canon = jcs.canonicalize(unsigned)
-    sig_bytes = base64.b64decode(manifest.signature.value_b64)
-
     pub = serialization.load_pem_public_key(pub_pem)
+    try:
+        sig_bytes = base64.b64decode(manifest.signature.value_b64, validate=True)
+    except binascii.Error as e:
+        print(f"[fail] signature is not valid base64: {e}", file=sys.stderr)
+        return EXIT_SIG_MISMATCH
     try:
         pub.verify(sig_bytes, canon)
     except Exception as e:
-        print(f"[fail] signature: {e}", file=sys.stderr)
+        print(f"[fail] signature does not match the manifest: {type(e).__name__}", file=sys.stderr)
         return EXIT_SIG_MISMATCH
 
     print(

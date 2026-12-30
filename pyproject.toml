@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [
-    { name = "AetherProof", email = "ops@aetherlang.online" },
+    { name = "AetherProof", email = "support@aetherlang.online" },
 ]
 keywords = [
     "aetherproof",
@@ -34,13 +34,16 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Security :: Cryptography",
     "Topic :: Software Development :: Quality Assurance",
     "Typing :: Typed",
 ]
 dependencies = [
-    "cryptography>=46.0.7,<47",
+    # No upper limit on cryptography: the one in 0.1.0 (<47) kept users on versions with known flaws.
+    "cryptography>=50.0.0",
     "pydantic>=2.13,<3",
+    # Exact: this library produces the bytes that are checked.
     "jcs==0.2.1",
 ]
 
@@ -63,7 +66,7 @@ Source = "https://github.com/contrario/aetherproof-verify"
 Issues = "https://github.com/contrario/aetherproof-verify/issues"
 "Public Keys" = "https://keys.aetherlang.online"
 "Manifest API" = "https://api.aetherlang.online"
-"Reproducible Bundle" = "https://releases.aetherlang.online"
+"Demo Bundle" = "https://releases.aetherlang.online"
 
 [tool.hatch.version]
 path = "aetherproof_verify/__init__.py"

@@ -6,6 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+### Security
+- Requires `cryptography` 50.0.0 or later. 0.1.0 required a version below 47, and all of those have known flaws
+  (46.0.7, the best of them: CVE-2026-69247, CVE-2026-69248, CVE-2026-69249).
+
+### Fixed
+- Broken input no longer ends in a Python traceback: a file that is not UTF-8 or not a JSON object gives exit code 3,
+  a signature that is not base64 gives exit code 1.
+
+### Documentation
+- The README says which answers have a manifest and what a signature does not show. Claims without a check behind them
+  are gone.
+
 ### Added
 - `tools/smoke_ingest.py` - end-to-end signing-chain integrity smoke test.
   Synthetic POST /ingest -> GET /manifests -> offline CLI verify. Codifies

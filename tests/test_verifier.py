@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import json
 
+import pytest
+
 from aetherproof_verify.__main__ import (
     EXIT_FILE_ERROR,
     EXIT_FPR_MISMATCH,
@@ -165,3 +167,24 @@ def test_canonicalizer_differential_jcs_vs_rfc8785(unsigned_manifest_dict):
         f"jcs={len(out_jcs)}B sha256[:16]={hashlib.sha256(out_jcs).hexdigest()[:16]} | "
         f"rfc8785={len(out_rfc)}B sha256[:16]={hashlib.sha256(out_rfc).hexdigest()[:16]}"
     )
+
+
+@pytest.mark.parametrize("content", [b"5", b"null", b'["request_id"]', b"\xff\xfe", b"[" * 100_000])
+def test_schema_error_on_input_that_is_not_a_manifest(keypair, tmp_path, content):
+    _, pub_pem, _ = keypair
+    m_path = tmp_path / "manifest.json"
+    k_path = tmp_path / "key.pem"
+    m_path.write_bytes(content)
+    k_path.write_bytes(pub_pem)
+    assert check(m_path, k_path, expected_fpr=None) == EXIT_SCHEMA_ERROR
+
+
+@pytest.mark.parametrize("value", ["abc", "not base64!", ""])
+def test_signature_that_is_not_a_signature(
+    keypair, signed_manifest, write_manifest_and_key, value
+):
+    _, pub_pem, _ = keypair
+    broken = dict(signed_manifest)
+    broken["signature"] = {**signed_manifest["signature"], "value_b64": value}
+    m_path, k_path = write_manifest_and_key(broken, pub_pem)
+    assert check(m_path, k_path, expected_fpr=None) == EXIT_SIG_MISMATCH
